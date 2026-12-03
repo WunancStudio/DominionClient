@@ -1,0 +1,10 @@
+name: DominionClient-Adapter
+description: $description
+version: '${version}'
+
+main: top.wunanc.dominionclient.adapter.DominionClientPlugin
+api-version: '26.3'
+load: POSTWORLD
+
+authors: [ wunanc ]
+website: https://mc.wunanc.top
