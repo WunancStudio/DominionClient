@@ -19,6 +19,8 @@ public final class AdapterConfig {
     private final int durationMillis;
     private final int fadeInMillis;
     private final int fadeOutMillis;
+    private final int gridDurationMillis;
+    private final int gridFadeMillis;
     private final int fallbackColorRgb;
     private final boolean debug;
 
@@ -29,6 +31,8 @@ public final class AdapterConfig {
             int durationMillis,
             int fadeInMillis,
             int fadeOutMillis,
+            int gridDurationMillis,
+            int gridFadeMillis,
             int fallbackColorRgb,
             boolean debug
     ) {
@@ -38,6 +42,8 @@ public final class AdapterConfig {
         this.durationMillis = durationMillis;
         this.fadeInMillis = fadeInMillis;
         this.fadeOutMillis = fadeOutMillis;
+        this.gridDurationMillis = gridDurationMillis;
+        this.gridFadeMillis = gridFadeMillis;
         this.fallbackColorRgb = fallbackColorRgb;
         this.debug = debug;
     }
@@ -51,6 +57,8 @@ public final class AdapterConfig {
                 clamp(config.getInt("border-duration-seconds", 10), 0, Protocol.MAX_DURATION_MILLIS / 1000) * 1000,
                 clamp(config.getInt("fade-in-millis", 250), 0, Protocol.MAX_FADE_MILLIS),
                 clamp(config.getInt("fade-out-millis", 750), 0, Protocol.MAX_FADE_MILLIS),
+                clamp(config.getInt("crossing-grid-duration-millis", 1200), 100, Protocol.MAX_DURATION_MILLIS),
+                clamp(config.getInt("crossing-grid-fade-millis", 600), 0, Protocol.MAX_FADE_MILLIS),
                 parseColor(plugin, config.getString("fallback-color", "#00B4FF")),
                 config.getBoolean("debug", false)
         );
@@ -78,6 +86,14 @@ public final class AdapterConfig {
 
     public int fadeOutMillis() {
         return fadeOutMillis;
+    }
+
+    public int gridDurationMillis() {
+        return gridDurationMillis;
+    }
+
+    public int gridFadeMillis() {
+        return gridFadeMillis;
     }
 
     public int fallbackColorRgb() {
@@ -111,8 +127,9 @@ public final class AdapterConfig {
     @Override
     public String toString() {
         return String.format(Locale.ROOT,
-                "AdapterConfig{crossing=%s, domInfo=%s, respectFlag=%s, durationMs=%d, fadeIn=%d, fadeOut=%d, color=#%06X, debug=%s}",
+                "AdapterConfig{crossing=%s, domInfo=%s, respectFlag=%s, durationMs=%d, fadeIn=%d, fadeOut=%d, "
+                        + "gridDuration=%d, gridFade=%d, color=#%06X, debug=%s}",
                 showOnCrossing, showOnDomInfo, respectShowBorderFlag, durationMillis, fadeInMillis,
-                fadeOutMillis, fallbackColorRgb, debug);
+                fadeOutMillis, gridDurationMillis, gridFadeMillis, fallbackColorRgb, debug);
     }
 }

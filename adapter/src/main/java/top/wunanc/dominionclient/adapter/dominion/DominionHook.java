@@ -4,11 +4,14 @@ import cn.lunadeer.dominion.api.DominionAPI;
 import cn.lunadeer.dominion.api.dtos.CuboidDTO;
 import cn.lunadeer.dominion.api.dtos.DominionDTO;
 import cn.lunadeer.dominion.api.dtos.flag.Flags;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import top.wunanc.dominionclient.adapter.config.AdapterConfig;
 import top.wunanc.dominionclient.adapter.protocol.BorderMessage;
+import top.wunanc.dominionclient.adapter.protocol.CrossingGridMessage;
+import top.wunanc.dominionclient.adapter.protocol.GridFace;
 import top.wunanc.dominionclient.adapter.protocol.Protocol;
 
 /**
@@ -80,6 +83,68 @@ public final class DominionHook {
                 config.fadeInMillis(),
                 config.fadeOutMillis(),
                 0
+        );
+    }
+
+    /**
+     * Builds the transient 3x3 grid for the boundary face the player just crossed.
+     *
+     * <p>Only vertical walls are considered: a player standing on the floor is always at distance
+     * zero from the bottom face, so including Y faces would make normal walking incorrectly select
+     * DOWN. Flying through the top/bottom is intentionally not given a grid in this version.</p>
+     *
+     * @return the grid, or {@code null} when the player is not close enough to a wall (for example a
+     *         teleport or a dominion deletion event)
+     */
+    public CrossingGridMessage createCrossingGrid(DominionDTO dominion, Player player, AdapterConfig config) {
+        World world = dominion.getWorld();
+        if (world == null) {
+            return null;
+        }
+        CuboidDTO cuboid = dominion.getCuboid();
+        Location location = player.getLocation();
+        double px = location.getX();
+        double pz = location.getZ();
+
+        double west = Math.abs(px - cuboid.x1());
+        double east = Math.abs(px - cuboid.x2());
+        double north = Math.abs(pz - cuboid.z1());
+        double south = Math.abs(pz - cuboid.z2());
+
+        double nearest = Math.min(Math.min(west, east), Math.min(north, south));
+        if (nearest > 8.0) {
+            // Not actually at a boundary; don't draw a grid somewhere in the middle of the claim.
+            return null;
+        }
+
+        GridFace face;
+        int plane;
+        if (west <= east && west <= north && west <= south) {
+            face = GridFace.WEST;
+            plane = cuboid.x1();
+        } else if (east <= north && east <= south) {
+            face = GridFace.EAST;
+            plane = cuboid.x2();
+        } else if (north <= south) {
+            face = GridFace.NORTH;
+            plane = cuboid.z1();
+        } else {
+            face = GridFace.SOUTH;
+            plane = cuboid.z2();
+        }
+
+        NamespacedKey key = world.getKey();
+        return new CrossingGridMessage(
+                key.getNamespace() + ":" + key.getKey(),
+                face.wireId(),
+                plane,
+                location.getBlockX(),
+                location.getBlockY(),
+                location.getBlockZ(),
+                3,
+                colorOf(dominion, config),
+                config.gridDurationMillis(),
+                Math.min(config.gridFadeMillis(), config.gridDurationMillis())
         );
     }
 

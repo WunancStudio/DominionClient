@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Wire format of the {@code dominionclient:main} plugin-message channel.
  *
- * <p><strong>Protocol version 1.</strong> Every message starts with the same header:</p>
+ * <p><strong>Protocol version 2.</strong> Every message starts with the same header:</p>
  * <pre>
  *   byte   'D'
  *   byte   'C'
@@ -28,7 +28,7 @@ import java.util.List;
 public final class Protocol {
 
     /** Current protocol version. */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /** Hard upper bound for any message on this channel (a border is ~70 bytes). */
     public static final int MAX_MESSAGE_BYTES = 4096;
@@ -38,6 +38,7 @@ public final class Protocol {
     public static final byte TYPE_SHOW_BORDER = 3;
     public static final byte TYPE_HIDE_BORDER = 4;
     public static final byte TYPE_SYNC_BORDER = 5;
+    public static final byte TYPE_CROSSING_GRID = 6;
 
     /** Client/server understands three-dimensional wireframe borders. */
     public static final int CAPABILITY_WIREFRAME_3D = 1;
@@ -57,6 +58,7 @@ public final class Protocol {
     public static final int MAX_DURATION_MILLIS = 600_000;
     public static final int MAX_FADE_MILLIS = 10_000;
     public static final int MAX_SYNC_BORDERS = 8;
+    public static final int MAX_GRID_CELLS = 9;
 
     private static final byte MAGIC_0 = 'D';
     private static final byte MAGIC_1 = 'C';
@@ -85,6 +87,22 @@ public final class Protocol {
     public static byte[] encodeHideBorder(long borderId) {
         ByteBuffer buffer = newBuffer(TYPE_HIDE_BORDER);
         buffer.putLong(borderId);
+        return finish(buffer);
+    }
+
+    public static byte[] encodeCrossingGrid(CrossingGridMessage grid) {
+        ByteBuffer buffer = newBuffer(TYPE_CROSSING_GRID);
+        writeString(buffer, grid.dimension(), MAX_DIMENSION_BYTES);
+        buffer.put((byte) grid.face());
+        buffer.putInt(grid.plane());
+        buffer.putInt(grid.centerX());
+        buffer.putInt(grid.centerY());
+        buffer.putInt(grid.centerZ());
+        buffer.put((byte) grid.cells());
+        buffer.putInt(grid.colorRgb() & 0xFFFFFF);
+        buffer.putInt(grid.durationMillis());
+        buffer.putInt(grid.fadeOutMillis());
+        buffer.put((byte) 0); // reserved flags
         return finish(buffer);
     }
 

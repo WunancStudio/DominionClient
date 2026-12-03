@@ -18,9 +18,13 @@ respect-show-border-flag: true
 # another border replaces it.
 border-duration-seconds: 10
 
-# Client-side animation timings.
+# Client-side animation timings for the persistent territory border.
 fade-in-millis: 250
 fade-out-millis: 750
+
+# Transient 3x3 grid shown on the face the player crosses when entering/leaving.
+crossing-grid-duration-millis: 1200
+crossing-grid-fade-millis: 600
 
 # Used only when a dominion does not expose a usable color.
 fallback-color: "#00B4FF"

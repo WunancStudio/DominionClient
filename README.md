@@ -51,8 +51,8 @@ cd ../adapter
 4. Players without the mod do not need to change anything.
 
 The adapter's `config.yml` controls crossing/`/dom info` behavior, duration, fades, the fallback color and debug
-logging. The client's `config/dominionclient.json` controls line width, color override, render distance and which
-edge groups are drawn.
+logging. The client's `config/dominionclient.json` controls border line width, chunk guides, crossing-grid
+visibility/line width, color override and render distance.
 
 ## How it works
 
@@ -66,12 +66,12 @@ DominionClient Adapter (Paper plugin)
 DominionClient (Fabric client mod)
     │
     ▼
-LevelRenderEvents.COLLECT_SUBMITS -> SubmitNodeCollector -> 12 line edges
+LevelRenderEvents.BEFORE_GIZMOS -> Gizmos -> thick border edges + chunk guides
 ```
 
 - The client sends `HELLO` when it joins.
 - The adapter validates the protocol version, stores a per-player session and replies with `WELCOME`.
-- Only handshaken players receive `SHOW_BORDER`, `HIDE_BORDER` or `SYNC_BORDER`.
+- Only handshaken players receive `SHOW_BORDER`, `HIDE_BORDER`, `SYNC_BORDER` or `CROSSING_GRID`.
 - The client parses messages off the network path into immutable `BorderData` and updates `BorderManager` on the
   client thread. Rendering only reads a per-frame snapshot.
 - Entering, leaving and switching dominions are driven by `PlayerCrossDominionBorderEvent`; movement inside a
@@ -83,26 +83,26 @@ LevelRenderEvents.COLLECT_SUBMITS -> SubmitNodeCollector -> 12 line edges
 
 ### Client rendering API
 
-The client targets the Minecraft 26.3 extraction/submit renderer, not the legacy immediate-mode path:
+The client uses the same gizmo primitives as Minecraft's F3+G chunk border renderer:
 
-- `net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS`
-- `LevelRenderContext#submitNodeCollector()` and `#poseStack()`
-- `SubmitNodeCollector#submitCustomGeometry(PoseStack, RenderType, CustomGeometryRenderer)`
-- `RenderTypes.linesTranslucent()` for colored, alpha-blended line primitives
-- `VertexConsumer#addVertex(PoseStack.Pose, ...)`, `#setColor(int)`, `#setNormal(...)`, `#setLineWidth(float)`
+- `net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.BEFORE_GIZMOS`
+- `net.minecraft.gizmos.Gizmos#line(Vec3, Vec3, int, float)`
+- `net.minecraft.world.phys.Vec3`
 
-`COLLECT_SUBMITS` runs after vanilla has collected its own render states and before the frame graph is submitted.
-The pose stack is at the camera origin, so the renderer translates by `-cameraPos` and emits camera-relative vertices
-for the 12 edges. This keeps the border inside the vanilla frame graph (no custom framebuffer, render pass or GL state).
+`BEFORE_GIZMOS` fires inside vanilla's level submission step, immediately before the gizmo collection is
+finalised. Adding `Gizmos.line(...)` there puts the border into the normal vanilla frame graph, so it gets the
+same thick, depth-tested line rendering as F3+G. The border uses 4 px lines by default, plus optional vertical
+guides every 16 blocks along the walls. The crossing effect uses a separate 3x3 grid drawn on the crossed face
+for about one second. No custom framebuffer, render pass, GL state or Mixin is involved.
 
-## Protocol v1
+## Protocol v2
 
 Channel: `dominionclient:main`. All values are big endian. Every message starts with:
 
 | Field | Type | Notes |
 |---|---|---|
 | magic | 2 bytes | `D`, `C` |
-| version | unsigned short | currently `1` |
+| version | unsigned short | currently `2` |
 | type | byte | see below |
 
 | Type | Direction | Purpose |
@@ -112,6 +112,7 @@ Channel: `dominionclient:main`. All values are big endian. Every message starts 
 | `SHOW_BORDER` (3) | server → client | draw/replace one border |
 | `HIDE_BORDER` (4) | server → client | hide one border, or all when id is 0 |
 | `SYNC_BORDER` (5) | server → client | replace the complete client border state |
+| `CROSSING_GRID` (6) | server → client | transient 3x3 grid on the face just crossed |
 
 `SHOW_BORDER` body:
 
@@ -130,6 +131,20 @@ byte   reserved flags (must be 0)
 
 `HIDE_BORDER`: `long border id` (0 hides all). `SYNC_BORDER`: `short count` (max 8) followed by that many border
 bodies. Strings are an unsigned short byte length followed by UTF-8.
+
+`CROSSING_GRID` body:
+
+```text
+string dimension
+byte   face (0=WEST, 1=EAST, 2=NORTH, 3=SOUTH, 4=DOWN, 5=UP)
+int    face plane coordinate
+int    centerX, centerY, centerZ
+byte   cells (3 for the requested 3x3 grid, max 9)
+int    RGB color
+int    duration millis
+int    fade-out millis
+byte   reserved flags (must be 0)
+```
 
 Validation on both sides: 4096-byte message cap, bounded string lengths, coordinate range checks, normalized
 bounds, duration/fade limits, no trailing bytes, and strict protocol-version checks.
@@ -168,4 +183,6 @@ No Dominion internal classes, reflection, NMS or packet libraries are used.
 - Folia is supported through `EntityScheduler`; `/dom info` uses `runDelayed` on the player, and channel writes are
   handed to the player's region thread when needed. Test on the target Folia build before production rollout.
 - Config changes require a restart; there is no reload command in this first phase.
-- Only border display is implemented; no minimap, chat, map color or other Dominion features.
+- Only border and crossing-grid display are implemented; no minimap, chat, map color or other Dominion features.
+- The crossing grid is currently generated only for vertical walls. Flying in through the top/bottom shows the
+  border but no grid, because a player standing on the floor is always at distance zero from the bottom face.

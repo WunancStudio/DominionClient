@@ -41,11 +41,15 @@ public final class DominionEventListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCrossBorder(PlayerCrossDominionBorderEvent event) {
         Player player = event.getPlayer();
+        DominionDTO from = event.getFrom();
         DominionDTO to = event.getTo();
 
         if (to == null) {
             // Always clear on leave: this also covers a border opened via /dom info when automatic
-            // crossing borders are disabled.
+            // crossing borders are disabled. The 3x3 grid is drawn on the wall that was left.
+            if (config.showOnCrossing() && from != null) {
+                channel.sendCrossingGrid(player, from);
+            }
             channel.hideBorder(player);
             return;
         }
@@ -57,5 +61,6 @@ public final class DominionEventListener implements Listener {
         // Entered a dominion or moved directly into another one. SHOW_BORDER replaces the client's
         // current border, so no explicit HIDE is needed for a dominion -> dominion transition.
         channel.showBorder(player, to, false);
+        channel.sendCrossingGrid(player, to);
     }
 }

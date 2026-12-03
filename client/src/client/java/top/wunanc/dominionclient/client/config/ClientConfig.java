@@ -18,6 +18,10 @@ public final class ClientConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final int DEFAULT_COLOR = 0x00B4FF;
+    private static final int CONFIG_VERSION = 2;
+
+    /** Configuration schema version, used to migrate the old 2 px default. */
+    public int configVersion = 0;
 
     /** Use the color sent by the server (the Dominion map color). */
     public boolean useServerColor = true;
@@ -25,17 +29,20 @@ public final class ClientConfig {
     /** Fallback color when the server color is unavailable, in {@code #RRGGBB} form. */
     public String fallbackColor = "#00B4FF";
 
-    /** OpenGL line width in pixels, clamped to 1..8. */
-    public float lineWidth = 2.0F;
+    /** Border line width in screen pixels, clamped to 1..12. F3+G major lines use 4. */
+    public float lineWidth = 4.0F;
 
     /** Borders whose nearest point is farther than this many blocks are skipped. */
     public int maxRenderDistance = 512;
 
-    /** Draw the four edges at the minimum Y and the four edges at the maximum Y. */
-    public boolean renderTopAndBottom = true;
+    /** Draw vertical chunk-aligned guides every 16 blocks on the four walls. */
+    public boolean showChunkGuides = true;
 
-    /** Draw the four vertical corner edges. */
-    public boolean renderVerticalEdges = true;
+    /** Show the transient 3x3 grid on the face crossed when entering/leaving a dominion. */
+    public boolean showCrossingGrid = true;
+
+    /** Line width of the 3x3 crossing grid, clamped to 1..8. */
+    public float crossingGridLineWidth = 3.0F;
 
     /** Verbose logging for protocol and rendering diagnostics. */
     public boolean debug = false;
@@ -47,6 +54,7 @@ public final class ClientConfig {
         ClientConfig config = new ClientConfig();
         if (!Files.exists(path)) {
             config.sanitize();
+            config.configVersion = CONFIG_VERSION;
             config.save(path);
             return config;
         }
@@ -57,12 +65,19 @@ public final class ClientConfig {
             if (loaded == null) {
                 loaded = config;
             }
+            if (loaded.configVersion < CONFIG_VERSION) {
+                if (loaded.lineWidth <= 2.0F) {
+                    loaded.lineWidth = 4.0F;
+                }
+            }
+            loaded.configVersion = CONFIG_VERSION;
             loaded.sanitize();
             loaded.save(path);
             return loaded;
         } catch (Exception exception) {
             DominionClient.LOGGER.warn("Could not read {}, using defaults: {}", path, exception.getMessage());
             config.sanitize();
+            config.configVersion = CONFIG_VERSION;
             return config;
         }
     }
@@ -76,9 +91,14 @@ public final class ClientConfig {
             fallbackColor = "#00B4FF";
         }
         if (Float.isNaN(lineWidth)) {
-            lineWidth = 2.0F;
-        } else if (lineWidth < 1.0F || lineWidth > 8.0F) {
-            lineWidth = Math.max(1.0F, Math.min(8.0F, lineWidth));
+            lineWidth = 4.0F;
+        } else if (lineWidth < 1.0F || lineWidth > 12.0F) {
+            lineWidth = Math.max(1.0F, Math.min(12.0F, lineWidth));
+        }
+        if (Float.isNaN(crossingGridLineWidth)) {
+            crossingGridLineWidth = 3.0F;
+        } else if (crossingGridLineWidth < 1.0F || crossingGridLineWidth > 8.0F) {
+            crossingGridLineWidth = Math.max(1.0F, Math.min(8.0F, crossingGridLineWidth));
         }
         if (maxRenderDistance < 16) {
             maxRenderDistance = 16;

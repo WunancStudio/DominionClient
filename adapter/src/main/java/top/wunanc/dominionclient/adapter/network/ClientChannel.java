@@ -13,6 +13,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 import top.wunanc.dominionclient.adapter.config.AdapterConfig;
 import top.wunanc.dominionclient.adapter.dominion.DominionHook;
 import top.wunanc.dominionclient.adapter.protocol.BorderMessage;
+import top.wunanc.dominionclient.adapter.protocol.CrossingGridMessage;
 import top.wunanc.dominionclient.adapter.protocol.HelloMessage;
 import top.wunanc.dominionclient.adapter.protocol.Protocol;
 import top.wunanc.dominionclient.adapter.protocol.ProtocolException;
@@ -168,6 +169,27 @@ public final class ClientChannel implements PluginMessageListener, Listener {
         debug("SHOW_BORDER id=" + borderId + " -> " + player.getName() + " dominion=" + target.getName()
                 + " " + border.dimension() + " [" + border.minX() + "," + border.minY() + "," + border.minZ()
                 + "]..[" + border.maxX() + "," + border.maxY() + "," + border.maxZ() + "]");
+    }
+
+    /**
+     * Sends the transient 3x3 crossing grid for the wall the player just crossed.
+     */
+    public void sendCrossingGrid(Player player, DominionDTO target) {
+        ClientSession session = sessions.get(player.getUniqueId());
+        if (session == null || !session.isHandshaken()) {
+            return;
+        }
+        if (config.respectShowBorderFlag() && !dominion.isBorderEnabled(target)) {
+            return;
+        }
+        CrossingGridMessage grid = dominion.createCrossingGrid(target, player, config);
+        if (grid == null) {
+            return;
+        }
+        send(player, Protocol.encodeCrossingGrid(grid));
+        debug("CROSSING_GRID -> " + player.getName() + " " + grid.dimension()
+                + " face=" + grid.face() + " plane=" + grid.plane()
+                + " center=" + grid.centerX() + "," + grid.centerY() + "," + grid.centerZ());
     }
 
     /**

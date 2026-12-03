@@ -3,6 +3,8 @@ package top.wunanc.dominionclient.client.network;
 import net.minecraft.resources.Identifier;
 import top.wunanc.dominionclient.client.border.BorderData;
 import top.wunanc.dominionclient.client.border.BorderStyle;
+import top.wunanc.dominionclient.client.border.CrossingGridData;
+import top.wunanc.dominionclient.client.border.GridFace;
 
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
@@ -18,7 +20,7 @@ import java.util.List;
  */
 public final class Protocol {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int MAX_MESSAGE_BYTES = 4096;
 
     public static final byte TYPE_HELLO = 1;
@@ -26,6 +28,7 @@ public final class Protocol {
     public static final byte TYPE_SHOW_BORDER = 3;
     public static final byte TYPE_HIDE_BORDER = 4;
     public static final byte TYPE_SYNC_BORDER = 5;
+    public static final byte TYPE_CROSSING_GRID = 6;
 
     public static final int CAPABILITY_WIREFRAME_3D = 1;
     public static final int CAPABILITY_FADE = 1 << 1;
@@ -41,6 +44,7 @@ public final class Protocol {
     public static final int MAX_DURATION_MILLIS = 600_000;
     public static final int MAX_FADE_MILLIS = 10_000;
     public static final int MAX_SYNC_BORDERS = 8;
+    public static final int MAX_GRID_CELLS = 9;
 
     private static final byte MAGIC_0 = 'D';
     private static final byte MAGIC_1 = 'C';
@@ -72,6 +76,7 @@ public final class Protocol {
                 case TYPE_SHOW_BORDER -> new ServerMessage.Show(readBorder(buffer));
                 case TYPE_HIDE_BORDER -> new ServerMessage.Hide(readBorderId(buffer));
                 case TYPE_SYNC_BORDER -> readSync(buffer);
+                case TYPE_CROSSING_GRID -> new ServerMessage.CrossingGrid(readGrid(buffer));
                 default -> throw new ProtocolException("Unknown message type " + type);
             };
             requireFullyConsumed(buffer);
@@ -132,6 +137,46 @@ public final class Protocol {
         try {
             return new BorderData(id, dimension, minX, minY, minZ, maxX, maxY, maxZ,
                     color, duration, fadeIn, fadeOut, style);
+        } catch (IllegalArgumentException exception) {
+            throw new ProtocolException(exception.getMessage());
+        }
+    }
+
+    private static CrossingGridData readGrid(ByteBuffer buffer) throws ProtocolException {
+        String dimensionString = readString(buffer, MAX_DIMENSION_BYTES);
+        Identifier dimension = Identifier.tryParse(dimensionString);
+        if (dimension == null) {
+            throw new ProtocolException("Invalid grid dimension '" + dimensionString + "'");
+        }
+
+        int faceId = buffer.get() & 0xFF;
+        GridFace face;
+        try {
+            face = GridFace.fromWireId(faceId);
+        } catch (IllegalArgumentException exception) {
+            throw new ProtocolException(exception.getMessage());
+        }
+
+        int plane = readBoundedInt(buffer, -MAX_COORDINATE, MAX_COORDINATE, "grid plane");
+        int centerX = readSafeXZ(buffer);
+        int centerY = readSafeY(buffer);
+        int centerZ = readSafeXZ(buffer);
+        int cells = buffer.get() & 0xFF;
+        if (cells < 1 || cells > MAX_GRID_CELLS) {
+            throw new ProtocolException("Invalid grid cell count " + cells);
+        }
+
+        int color = buffer.getInt() & 0xFFFFFF;
+        int duration = readBoundedInt(buffer, 1, MAX_DURATION_MILLIS, "grid duration");
+        int fadeOut = readBoundedInt(buffer, 0, MAX_FADE_MILLIS, "grid fade-out");
+        int flags = buffer.get() & 0xFF;
+        if (flags != 0) {
+            throw new ProtocolException("Unsupported grid flags " + flags);
+        }
+
+        try {
+            return new CrossingGridData(dimension, face, plane, centerX, centerY, centerZ,
+                    cells, color, duration, fadeOut);
         } catch (IllegalArgumentException exception) {
             throw new ProtocolException(exception.getMessage());
         }

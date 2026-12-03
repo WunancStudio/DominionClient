@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import top.wunanc.dominionclient.DominionClient;
 import top.wunanc.dominionclient.client.border.BorderManager;
 import top.wunanc.dominionclient.client.border.BorderRenderer;
+import top.wunanc.dominionclient.client.border.CrossingGridManager;
+import top.wunanc.dominionclient.client.border.CrossingGridRenderer;
 import top.wunanc.dominionclient.client.config.ClientConfig;
 import top.wunanc.dominionclient.client.network.ClientNetworkHandler;
 
@@ -16,19 +18,24 @@ public final class DominionClientClient implements ClientModInitializer {
 
     private ClientConfig config;
     private BorderManager borderManager;
+    private CrossingGridManager gridManager;
     private ClientNetworkHandler networkHandler;
 
     @Override
     public void onInitializeClient() {
         config = ClientConfig.load();
         borderManager = new BorderManager(config);
-        networkHandler = new ClientNetworkHandler(config, borderManager);
+        gridManager = new CrossingGridManager(config);
+        networkHandler = new ClientNetworkHandler(config, borderManager, gridManager);
         networkHandler.initialize();
 
-        BorderRenderer renderer = new BorderRenderer(config, borderManager);
-        LevelRenderEvents.COLLECT_SUBMITS.register(renderer::render);
+        BorderRenderer borderRenderer = new BorderRenderer(config, borderManager);
+        CrossingGridRenderer gridRenderer = new CrossingGridRenderer(config, gridManager);
+        LevelRenderEvents.BEFORE_GIZMOS.register(borderRenderer::render);
+        LevelRenderEvents.BEFORE_GIZMOS.register(gridRenderer::render);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             borderManager.tick(client.level);
+            gridManager.tick(client.level);
             networkHandler.tick(client);
         });
 

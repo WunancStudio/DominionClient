@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import top.wunanc.dominionclient.DominionClient;
 import top.wunanc.dominionclient.client.border.BorderData;
 import top.wunanc.dominionclient.client.border.BorderManager;
+import top.wunanc.dominionclient.client.border.CrossingGridManager;
 import top.wunanc.dominionclient.client.config.ClientConfig;
 
 /**
@@ -28,6 +29,7 @@ public final class ClientNetworkHandler {
 
     private final ClientConfig config;
     private final BorderManager manager;
+    private final CrossingGridManager gridManager;
     private final String modVersion;
 
     private int ticksSinceJoin;
@@ -35,9 +37,10 @@ public final class ClientNetworkHandler {
     private boolean welcomed;
     private boolean incompatible;
 
-    public ClientNetworkHandler(ClientConfig config, BorderManager manager) {
+    public ClientNetworkHandler(ClientConfig config, BorderManager manager, CrossingGridManager gridManager) {
         this.config = config;
         this.manager = manager;
+        this.gridManager = gridManager;
         this.modVersion = FabricLoader.getInstance()
                 .getModContainer(DominionClient.MOD_ID)
                 .map(container -> container.getMetadata().getVersion().getFriendlyString())
@@ -56,12 +59,14 @@ public final class ClientNetworkHandler {
         ClientPlayConnectionEvents.JOIN.register((listener, sender, client) -> client.execute(() -> {
             resetConnectionState();
             manager.reset();
+            gridManager.reset();
             sendHello();
         }));
 
         ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(() -> {
             resetConnectionState();
             manager.reset();
+            gridManager.reset();
         }));
     }
 
@@ -118,6 +123,7 @@ public final class ClientNetworkHandler {
                     }
                     debug("SYNC received with " + sync.borders().size() + " border(s)");
                 }
+                case ServerMessage.CrossingGrid grid -> gridManager.show(grid.grid());
             }
         } catch (ProtocolException exception) {
             DominionClient.LOGGER.warn("Ignoring invalid DominionClient packet: {}", exception.getMessage());

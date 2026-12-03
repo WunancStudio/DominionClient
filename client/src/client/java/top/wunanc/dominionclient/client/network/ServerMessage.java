@@ -1,6 +1,7 @@
 package top.wunanc.dominionclient.client.network;
 
 import top.wunanc.dominionclient.client.border.BorderData;
+import top.wunanc.dominionclient.client.border.CrossingGridData;
 
 import java.util.List;
 
@@ -22,5 +23,8 @@ public sealed interface ServerMessage {
         public Sync {
             borders = List.copyOf(borders);
         }
+    }
+
+    record CrossingGrid(CrossingGridData grid) implements ServerMessage {
     }
 }

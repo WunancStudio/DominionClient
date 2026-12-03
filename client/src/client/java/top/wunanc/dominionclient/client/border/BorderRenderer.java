@@ -1,26 +1,30 @@
 package top.wunanc.dominionclient.client.border;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.Vec3;
 import top.wunanc.dominionclient.client.config.ClientConfig;
 
 /**
- * Draws the active border with Minecraft 26.3's extraction/submit render pipeline.
+ * Draws the persistent territory border using Minecraft's gizmo API, the same primitive family used
+ * by the F3+G chunk border renderer.
  *
- * <p>The event fires after vanilla has collected its render states. The supplied pose stack is at the
- * camera origin, so every vertex is emitted in camera-relative coordinates after translating by
- * {@code -cameraPos}. Using {@code submitCustomGeometry} with the vanilla line render type keeps the
- * geometry inside the normal frame graph and avoids opening our own OpenGL pass.</p>
+ * <p>Gizmos are collected during {@code LevelRenderEvents.BEFORE_GIZMOS}, immediately before vanilla
+ * finalises its gizmo collection, and are submitted through the normal frame graph. Using the gizmo
+ * line renderer gives the same thick, depth-tested lines as F3+G instead of the very thin custom line
+ * geometry used in the previous version.</p>
  *
- * <p>One border is 12 edges -> 24 vertices per frame, so the cost is negligible even on integrated
- * GPUs. Borders farther than {@code maxRenderDistance} are skipped entirely.</p>
+ * <p>The 12 box edges use the configured width (default 4 px). Optional vertical guides every 16
+ * blocks along the four walls provide the chunk-grid appearance without exploding the number of
+ * primitives for large domains.</p>
  */
 public final class BorderRenderer {
+
+    private static final int CHUNK_SIZE = 16;
+    private static final int MAX_GUIDES = 256;
+    private static final int GUIDE_ALPHA = 70;
 
     private final ClientConfig config;
     private final BorderManager manager;
@@ -56,73 +60,107 @@ public final class BorderRenderer {
             return;
         }
 
-        PoseStack poseStack = context.poseStack();
-        if (poseStack == null) {
+        int alpha = Math.max(0, Math.min(255, Math.round(snapshot.alpha() * 255.0F)));
+        if (alpha == 0) {
             return;
         }
+        int color = (alpha << 24) | (border.colorRgb() & 0xFFFFFF);
 
-        int alpha = Math.max(0, Math.min(255, Math.round(snapshot.alpha() * 255.0F)));
-        int argb = (alpha << 24) | (border.colorRgb() & 0xFFFFFF);
-        float lineWidth = config.lineWidth;
-
-        poseStack.pushPose();
-        poseStack.translate(-cameraPos.x(), -cameraPos.y(), -cameraPos.z());
-        context.submitNodeCollector().submitCustomGeometry(
-                poseStack,
-                RenderTypes.linesTranslucent(),
-                (pose, buffer) -> drawEdges(buffer, pose, border, argb, lineWidth)
-        );
-        poseStack.popPose();
+        drawEdges(border, color);
+        if (config.showChunkGuides) {
+            drawChunkGuides(border, alpha);
+        }
     }
 
-    private void drawEdges(VertexConsumer buffer, PoseStack.Pose pose, BorderData border, int argb, float width) {
-        float x1 = border.minX();
-        float y1 = border.minY();
-        float z1 = border.minZ();
-        float x2 = border.maxX();
-        float y2 = border.maxY();
-        float z2 = border.maxZ();
+    private void drawEdges(BorderData border, int color) {
+        double x1 = border.minX();
+        double y1 = border.minY();
+        double z1 = border.minZ();
+        double x2 = border.maxX();
+        double y2 = border.maxY();
+        double z2 = border.maxZ();
+        float width = config.lineWidth;
 
-        if (config.renderTopAndBottom) {
-            // Bottom rectangle.
-            line(buffer, pose, x1, y1, z1, x2, y1, z1, argb, width, 0, 1, 0);
-            line(buffer, pose, x1, y1, z2, x2, y1, z2, argb, width, 0, 1, 0);
-            line(buffer, pose, x1, y1, z1, x1, y1, z2, argb, width, 0, 1, 0);
-            line(buffer, pose, x2, y1, z1, x2, y1, z2, argb, width, 0, 1, 0);
+        // Bottom rectangle.
+        line(x1, y1, z1, x2, y1, z1, color, width);
+        line(x1, y1, z2, x2, y1, z2, color, width);
+        line(x1, y1, z1, x1, y1, z2, color, width);
+        line(x2, y1, z1, x2, y1, z2, color, width);
 
-            // Top rectangle.
-            line(buffer, pose, x1, y2, z1, x2, y2, z1, argb, width, 0, 1, 0);
-            line(buffer, pose, x1, y2, z2, x2, y2, z2, argb, width, 0, 1, 0);
-            line(buffer, pose, x1, y2, z1, x1, y2, z2, argb, width, 0, 1, 0);
-            line(buffer, pose, x2, y2, z1, x2, y2, z2, argb, width, 0, 1, 0);
+        // Top rectangle.
+        line(x1, y2, z1, x2, y2, z1, color, width);
+        line(x1, y2, z2, x2, y2, z2, color, width);
+        line(x1, y2, z1, x1, y2, z2, color, width);
+        line(x2, y2, z1, x2, y2, z2, color, width);
+
+        // Vertical corners.
+        line(x1, y1, z1, x1, y2, z1, color, width);
+        line(x2, y1, z1, x2, y2, z1, color, width);
+        line(x1, y1, z2, x1, y2, z2, color, width);
+        line(x2, y1, z2, x2, y2, z2, color, width);
+    }
+
+    /**
+     * Vertical lines every 16 blocks on the four walls. This is the part visually closest to the
+     * F3+G chunk grid; the number of guides is capped so a huge claim stays cheap.
+     */
+    private void drawChunkGuides(BorderData border, int borderAlpha) {
+        int guideAlpha = Math.max(0, Math.min(255, Math.round(borderAlpha * (GUIDE_ALPHA / 255.0F))));
+        if (guideAlpha == 0) {
+            return;
+        }
+        int color = (guideAlpha << 24) | (border.colorRgb() & 0xFFFFFF);
+        int step = guideStep(border.maxX() - border.minX(), border.maxZ() - border.minZ());
+
+        double minY = border.minY();
+        double maxY = border.maxY();
+        double minZ = border.minZ();
+        double maxZ = border.maxZ();
+
+        int startX = alignAfter(border.minX(), step);
+        for (int x = startX; x < border.maxX(); x += step) {
+            line(x, minY, minZ, x, maxY, minZ, color, 1.5F);
+            if (maxZ != minZ) {
+                line(x, minY, maxZ, x, maxY, maxZ, color, 1.5F);
+            }
         }
 
-        if (config.renderVerticalEdges) {
-            // The four corners that turn the two rectangles into a full 3D box.
-            line(buffer, pose, x1, y1, z1, x1, y2, z1, argb, width, 1, 0, 0);
-            line(buffer, pose, x2, y1, z1, x2, y2, z1, argb, width, 1, 0, 0);
-            line(buffer, pose, x1, y1, z2, x1, y2, z2, argb, width, 1, 0, 0);
-            line(buffer, pose, x2, y1, z2, x2, y2, z2, argb, width, 1, 0, 0);
+        int startZ = alignAfter(border.minZ(), step);
+        for (int z = startZ; z < border.maxZ(); z += step) {
+            line(border.minX(), minY, z, border.minX(), maxY, z, color, 1.5F);
+            if (border.maxX() != border.minX()) {
+                line(border.maxX(), minY, z, border.maxX(), maxY, z, color, 1.5F);
+            }
         }
+    }
+
+    private static int guideStep(int rangeX, int rangeZ) {
+        long count = (long) rangeX / CHUNK_SIZE + (long) rangeZ / CHUNK_SIZE;
+        if (count <= MAX_GUIDES) {
+            return CHUNK_SIZE;
+        }
+        long multiplier = (count + MAX_GUIDES - 1) / MAX_GUIDES;
+        return (int) Math.min(1_000_000L, CHUNK_SIZE * multiplier);
+    }
+
+    /** First multiple of {@code step} strictly greater than the lower bound. */
+    private static int alignAfter(int min, int step) {
+        int aligned = Math.floorDiv(min, step) * step;
+        if (aligned <= min && aligned <= Integer.MAX_VALUE - step) {
+            aligned += step;
+        }
+        return aligned;
     }
 
     private static void line(
-            VertexConsumer buffer,
-            PoseStack.Pose pose,
-            float x1, float y1, float z1,
-            float x2, float y2, float z2,
-            int argb,
-            float width,
-            float normalX, float normalY, float normalZ
+            double x1, double y1, double z1,
+            double x2, double y2, double z2,
+            int color,
+            float width
     ) {
-        // RenderTypes.linesTranslucent() uses POSITION_COLOR_NORMAL_LINE_WIDTH vertices.
-        buffer.addVertex(pose, x1, y1, z1)
-                .setColor(argb)
-                .setNormal(pose, normalX, normalY, normalZ)
-                .setLineWidth(width);
-        buffer.addVertex(pose, x2, y2, z2)
-                .setColor(argb)
-                .setNormal(pose, normalX, normalY, normalZ)
-                .setLineWidth(width);
+        if (x1 == x2 && y1 == y2 && z1 == z2) {
+            return;
+        }
+        Gizmos.line(new Vec3(x1, y1, z1), new Vec3(x2, y2, z2), color, width);
     }
 }
