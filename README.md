@@ -37,7 +37,7 @@ cd client
 
 cd ../adapter
 ./gradlew build
-# -> adapter/build/libs/adapter-1.0.0.jar
+# -> adapter/build/libs/DominionClient-adapter-1.0.0.jar
 ```
 
 `DominionAPI` is declared `compileOnly`, so it is not bundled in the adapter jar.
@@ -58,7 +58,7 @@ Tag format: `v<version>`, for example `v1.0.0`. Before tagging, update the `vers
 ## Installation
 
 1. Install Dominion on the Paper server.
-2. Put `adapter-1.0.0.jar` in the server's `plugins/` directory and restart.
+2. Put `DominionClient-adapter-1.0.0.jar` in the server's `plugins/` directory and restart.
 3. On each client that wants custom borders, install Fabric Loader, Fabric API, and
    `dominionclient-1.0.0.jar` into `mods/`.
 4. Players without the mod do not need to change anything.

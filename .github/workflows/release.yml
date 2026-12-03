@@ -94,7 +94,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp client/build/libs/dominionclient-*.jar dist/
-          cp adapter/build/libs/adapter-*.jar dist/
+          cp adapter/build/libs/DominionClient-adapter-*.jar dist/
           rm -f dist/*-sources.jar
           (cd dist && sha256sum *.jar > SHA256SUMS.txt)
           ls -lh dist
@@ -109,7 +109,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/dominionclient-*.jar
-            dist/adapter-*.jar
+            dist/DominionClient-adapter-*.jar
             dist/SHA256SUMS.txt
           body: |
             DominionClient ${{ steps.version.outputs.tag }}
@@ -120,7 +120,7 @@ jobs:
 
             **Server**
             1. Install Dominion 4.9.x on Paper/Folia 26.3.
-            2. Put `adapter-*.jar` in `plugins/`.
+            2. Put `DominionClient-adapter-*.jar` in `plugins/`.
             3. Restart the server.
 
             **Client**

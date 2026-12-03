@@ -65,7 +65,7 @@ jobs:
             fi
             ls -lh "${jar}"
           else
-            jar="$(find build/libs -maxdepth 1 -name 'adapter-*.jar' -print -quit)"
+            jar="$(find build/libs -maxdepth 1 -name 'DominionClient-adapter-*.jar' -print -quit)"
             if [ -z "${jar}" ]; then
               echo "::error::adapter jar was not produced"
               exit 1

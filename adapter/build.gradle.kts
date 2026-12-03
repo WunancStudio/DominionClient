@@ -17,6 +17,11 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
+tasks.jar {
+    // Server plugin file name: DominionClient-adapter-<version>.jar
+    archiveBaseName.set("DominionClient-adapter")
+}
+
 tasks {
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
