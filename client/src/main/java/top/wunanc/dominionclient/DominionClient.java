@@ -1,30 +1,21 @@
 package top.wunanc.dominionclient;
 
-import net.fabricmc.api.ModInitializer;
-
-import net.minecraft.resources.Identifier;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class DominionClient implements ModInitializer {
-	public static final String MOD_ID = "dominionclient";
+/**
+ * Common mod constants.
+ *
+ * <p>This mod is client-only. The Fabric metadata declares {@code "environment": "client"} and the
+ * only entrypoint is a {@code ClientModInitializer}, so none of the rendering or networking code is
+ * ever loaded on a dedicated server.</p>
+ */
+public final class DominionClient {
 
-	// This logger is used to write text to the console and the log file.
-	// It is considered best practice to use your mod id as the logger's name.
-	// That way, it's clear which mod wrote info, warnings, and errors.
-	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final String MOD_ID = "dominionclient";
 
-	@Override
-	public void onInitialize() {
-		// This code runs as soon as Minecraft is in a mod-load-ready state.
-		// However, some things (like resources) may still be uninitialized.
-		// Proceed with mild caution.
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-		LOGGER.info("Hello Fabric world!");
-	}
-
-	public static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(MOD_ID, path);
-	}
+    private DominionClient() {
+    }
 }

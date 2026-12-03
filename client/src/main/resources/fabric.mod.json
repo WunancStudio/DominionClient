@@ -3,32 +3,22 @@
 	"id": "dominionclient",
 	"version": "${version}",
 	"name": "DominionClient",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "Optional client-side 3D territory border rendering for the Dominion plugin. Works through the DominionClient Adapter plugin-message channel.",
 	"authors": [
-		"Me!"
+		"Wunanc"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/WunancStudio/DominionClient",
+		"sources": "https://github.com/WunancStudio/DominionClient"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/dominionclient/icon.png",
-	"environment": "*",
+	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"top.wunanc.dominionclient.DominionClient"
-		],
 		"client": [
 			"top.wunanc.dominionclient.client.DominionClientClient"
 		]
 	},
-	"mixins": [
-		"dominionclient.mixins.json",
-		{
-			"config": "dominionclient.client.mixins.json",
-			"environment": "client"
-		}
-	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

@@ -1,0 +1,29 @@
+# DominionClient Adapter
+#
+# This plugin never disables Dominion's own border rendering globally. It only sends additional
+# border data to players that are running the DominionClient Fabric mod.
+#
+# Show the custom border when a player enters a dominion / moves between dominions.
+show-on-crossing: true
+
+# Show the custom border when a player runs /dom info.
+# Dominion's /dom info describes the dominion at the player's current location.
+show-on-dom-info: true
+
+# Mirror Dominion's per-dominion "show_border" environment flag. When false, a dominion that has
+# disabled its own border will not get a custom border either.
+respect-show-border-flag: true
+
+# How long a border stays visible. 0 keeps it visible until the player leaves the dominion or
+# another border replaces it.
+border-duration-seconds: 10
+
+# Client-side animation timings.
+fade-in-millis: 250
+fade-out-millis: 750
+
+# Used only when a dominion does not expose a usable color.
+fallback-color: "#00B4FF"
+
+# Log every protocol handshake and border message. Useful while testing; noisy on a busy server.
+debug: false

@@ -9,6 +9,8 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    // Compile-time only: Dominion provides the API at runtime, it must never be bundled in the jar.
+    compileOnly("cn.lunadeer:DominionAPI:4.9.7")
 }
 
 java {
@@ -16,6 +18,9 @@ java {
 }
 
 tasks {
+    withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+    }
     processResources {
         val props = mapOf("version" to version, "description" to project.description)
         filesMatching("plugin.yml") {
