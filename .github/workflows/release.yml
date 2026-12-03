@@ -26,11 +26,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # checkout v6 supports the SHA-256 object format used by this repository.
+        uses: actions/checkout@v6
         with:
           # Full history is used by GitHub's generated release notes.
           fetch-depth: 0
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4

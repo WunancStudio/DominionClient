@@ -26,7 +26,11 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # This repository uses the SHA-256 Git object format. checkout v6 detects that format,
+        # and an explicit ref avoids asking the remote for a raw 64-character commit id.
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
