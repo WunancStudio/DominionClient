@@ -42,6 +42,19 @@ cd ../adapter
 
 `DominionAPI` is declared `compileOnly`, so it is not bundled in the adapter jar.
 
+## CI and releases
+
+GitHub Actions workflows live in `.github/workflows/`:
+
+- **CI** (`ci.yml`) runs on pull requests and pushes to `main`. It builds `client` and `adapter` in parallel on
+  Java 25, verifies the expected jars, and checks that DominionAPI is not bundled in the adapter.
+- **Release** (`release.yml`) runs when a `v*` tag is pushed. It verifies that the tag version matches
+  `client/gradle.properties` and `adapter/gradle.properties`, rebuilds both projects, and publishes a GitHub
+  Release with both jars and a `SHA256SUMS.txt` file.
+
+Tag format: `v<version>`, for example `v1.0.0`. Before tagging, update the `version` in **both**
+`client/gradle.properties` and `adapter/gradle.properties` to the same value.
+
 ## Installation
 
 1. Install Dominion on the Paper server.

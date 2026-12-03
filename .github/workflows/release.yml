@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to publish (for example v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history is used by GitHub's generated release notes.
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-release-${{ hashFiles('client/gradle/wrapper/gradle-wrapper.properties', 'adapter/gradle/wrapper/gradle-wrapper.properties', 'client/**/*.gradle*', 'adapter/**/*.gradle*', 'client/gradle.properties', 'adapter/gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Resolve and verify tag version
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG}"
+          version="${tag#v}"
+
+          client_version="$(sed -n 's/^version=//p' client/gradle.properties | head -n1)"
+          adapter_version="$(sed -n 's/^version=//p' adapter/gradle.properties | head -n1)"
+
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Tag: ${tag}"
+          echo "client/gradle.properties: ${client_version}"
+          echo "adapter/gradle.properties: ${adapter_version}"
+
+          if [ "${client_version}" != "${version}" ]; then
+            echo "::error::client version (${client_version}) does not match tag version (${version})"
+            exit 1
+          fi
+          if [ "${adapter_version}" != "${version}" ]; then
+            echo "::error::adapter version (${adapter_version}) does not match tag version (${version})"
+            exit 1
+          fi
+
+      - name: Make Gradle wrappers executable
+        run: |
+          chmod +x client/gradlew adapter/gradlew
+
+      - name: Build client
+        working-directory: client
+        run: ./gradlew clean build --no-daemon --console=plain --stacktrace
+
+      - name: Build adapter
+        working-directory: adapter
+        run: ./gradlew clean build --no-daemon --console=plain --stacktrace
+
+      - name: Stage release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp client/build/libs/dominionclient-*.jar dist/
+          cp adapter/build/libs/adapter-*.jar dist/
+          rm -f dist/*-sources.jar
+          (cd dist && sha256sum *.jar > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: DominionClient ${{ steps.version.outputs.tag }}
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/dominionclient-*.jar
+            dist/adapter-*.jar
+            dist/SHA256SUMS.txt
+          body: |
+            DominionClient ${{ steps.version.outputs.tag }}
+
+            Optional 3D territory border rendering for the Dominion plugin.
+
+            ### Installation
+
+            **Server**
+            1. Install Dominion 4.9.x on Paper/Folia 26.3.
+            2. Put `adapter-*.jar` in `plugins/`.
+            3. Restart the server.
+
+            **Client**
+            1. Install Fabric Loader 0.20.1, Fabric API 0.168.0+26.3 and Java 25.
+            2. Put `dominionclient-*.jar` in `mods/`.
+            3. Players without the mod do not need to install anything.
+
+            Adapter and client must use the same protocol version (v2).
